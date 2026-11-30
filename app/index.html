@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Drop &amp; Link - Game App</title>
+  <style>
+    :root {
+      --bg: #0d1220;
+      --panel: #172036;
+      --panel-2: #202c49;
+      --border: #31426e;
+      --text: #f4f7ff;
+      --muted: #98a8cf;
+      --accent: #4ef2b8;
+      --gold: #ffd166;
+      --danger: #ff5c7c;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    .phone {
+      width: 100%;
+      max-width: 440px;
+      min-height: 100vh;
+      background: var(--panel);
+      display: flex;
+      flex-direction: column;
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      background: #101729;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .gold-pill {
+      background: rgba(255, 209, 102, 0.14);
+      border: 1px solid rgba(255, 209, 102, 0.45);
+      color: var(--gold);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 800;
+    }
+    .view { display: none; flex: 1; flex-direction: column; }
+    .view.active { display: flex; }
+    .home-body { padding: 14px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+    .card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .card-title { font-size: 13px; font-weight: 800; margin-bottom: 8px; color: var(--accent); }
+    .tsum-select-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tsum-chip {
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .tsum-chip.equipped { border-color: var(--gold); box-shadow: 0 0 10px rgba(255, 209, 102, 0.25); }
+    .items-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .item-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .item-btn.active { border-color: var(--accent); background: rgba(78, 242, 184, 0.14); }
+    .play-cta {
+      width: 100%;
+      padding: 14px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, var(--accent), #25c58f);
+      color: #06140f;
+      font-size: 16px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 14px;
+      background: #101729;
+      border-bottom: 1px solid var(--border);
+      font-weight: 800;
+    }
+    .stage { position: relative; flex: 1; min-height: 420px; background: radial-gradient(circle at 50% 25%, #223052, #0e1424 80%); }
+    canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+    .skill-bar {
+      padding: 10px 14px;
+      background: #101729;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .skill-btn {
+      flex: 1;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .skill-btn.ready { border-color: var(--gold); background: rgba(255, 209, 102, 0.18); }
+    .nav-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: #0b0f1c;
+      border-top: 1px solid var(--border);
+    }
+    .nav-tabs button {
+      padding: 11px 6px;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .nav-tabs button.active { color: var(--accent); border-top: 2px solid var(--accent); }
+    .news-item { border-bottom: 1px solid var(--border); padding: 10px 0; }
+    .news-item:last-child { border-bottom: none; }
+    .badge { display: inline-block; font-size: 10px; padding: 2px 6px; border-radius: 4px; background: #2a3a63; color: var(--accent); margin-right: 6px; }
+    .small-muted { font-size: 11px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="phone">
+    <div class="topbar">
+      <div><strong>Drop &amp; Link</strong> <span class="small-muted" id="syncStatus">offline</span></div>
+      <div class="gold-pill">🪙 <span id="coinBalance">0</span></div>
+    </div>
+
+    <!-- HOME / PREP VIEW -->
+    <section class="view active" id="view-home">
+      <div class="home-body">
+        <div class="card">
+          <div class="card-title">マイツム選択（コイン補正・スキル）</div>
+          <div class="tsum-select-row" id="ownedTsumList"></div>
+          <div class="small-muted" id="equippedSummary" style="margin-top:8px;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">プレイアイテム選択（5→4 / ボム / コイン等）</div>
+          <div class="items-grid" id="itemSelectGrid"></div>
+        </div>
+
+        <button class="play-cta" id="startPlayBtn" type="button">60秒プレイ開始！</button>
+
+        <div class="card">
+          <div class="card-title">サーバー接続設定</div>
+          <div style="display:flex;gap:6px;">
+            <input id="apiBaseInput" type="text" value="http://localhost:3000" style="flex:1;background:#0d1220;color:#fff;border:1px solid #31426e;border-radius:8px;padding:6px 8px;font-size:12px;" />
+            <button id="reloadCatalogBtn" type="button" style="background:#2a3a63;color:#fff;border:none;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;">同期</button>
+          </div>
+          <div class="small-muted" style="margin-top:6px;">BEST SCORE: <strong id="highScoreVal">0</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GAMEPLAY VIEW -->
+    <section class="view" id="view-game">
+      <div class="hud">
+        <div>SCORE <span id="gScore">0</span></div>
+        <div>COIN +<span id="gCoins">0</span></div>
+        <div>TIME <span id="gTime">60.0</span></div>
+      </div>
+      <div class="stage">
+        <canvas id="playCanvas"></canvas>
+      </div>
+      <div class="skill-bar">
+        <button class="skill-btn" id="gSkillBtn" type="button" disabled>
+          SKILL (<span id="gSkillCharge">0</span>/<span id="gSkillMax">15</span>)
+        </button>
+        <button id="quitGameBtn" type="button" style="background:#263354;color:#fff;border:1px solid #3c4f82;border-radius:10px;padding:10px 12px;font-weight:700;">終了</button>
+      </div>
+    </section>
+
+    <!-- GACHA VIEW -->
+    <section class="view" id="view-gacha">
+      <div class="home-body">
+        <div class="card" style="text-align:center;">
+          <div class="card-title" id="gachaBannerTitle">プレミアムツムガチャ</div>
+          <p class="small-muted" id="gachaRatesText"></p>
+          <button class="play-cta" id="pullGachaBtn" type="button">1回引く（30,000コイン）</button>
+          <div id="gachaResultBox" style="margin-top:14px;font-weight:800;color:var(--gold);"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- NEWS VIEW -->
+    <section class="view" id="view-news">
+      <div class="home-body">
+        <div class="card">
+          <div class="card-title">ニュースリスト</div>
+          <div id="newsListContainer"></div>
+        </div>
+      </div>
+    </section>
+
+    <nav class="nav-tabs">
+      <button class="active" data-view="home">ホーム/準備</button>
+      <button data-view="gacha">ガチャ</button>
+      <button data-view="news">ニュース</button>
+    </nav>
+  </div>
+
+  <script>
+    (() => {
+      const PLAYER_ID = "guest_01";
+      let apiBase = "http://localhost:3000";
+
+      let catalog = {
+        tsums: [
+          { id: "tsum_nova", name: "ノヴァ・コア", rarity: "SSR", color: "#ff5c7c", glyph: "★", coinBonusPct: 15, scoreBonusPct: 10, skillName: "センター・ノヴァ", skillType: "burst_center", skillPower: 1.0, skillCost: 14 },
+          { id: "tsum_chrono", name: "クロノ・リンク", rarity: "SR", color: "#4ef2b8", glyph: "◆", coinBonusPct: 20, scoreBonusPct: 5, skillName: "タイム・パルス", skillType: "time_plus", skillPower: 3.0, skillCost: 16 }
+        ],
+        items: [
+          { code: "5_4", name: "5→4", costCoins: 1800, effectDesc: "ツム種類を4種に削減" },
+          { code: "BOMB_UP", name: "ボム発生率UP", costCoins: 1000, effectDesc: "ボム出現しやすく" },
+          { code: "COIN_UP", name: "コイン＋％", costCoins: 500, effectDesc: "獲得コイン倍率抽選" },
+          { code: "TIME_UP", name: "+5秒", costCoins: 1200, effectDesc: "制限時間+5秒" }
+        ],
+        gacha: { bannerName: "プレミアムツムガチャ", costCoins: 30000, ratesByRarity: { SSR: 12, SR: 38, R: 50 } },
+        news: [{ title: "ローカルモード起動中", category: "お知らせ", publishDate: "2026-01-01", body: "サーバーを起動して同期ボタンを押すと最新データが反映されます。" }]
+      };
+
+      let player = {
+        coins: 90000,
+        highScore: 0,
+        equippedTsumId: "tsum_nova",
+        ownedTsums: { tsum_nova: 1, tsum_chrono: 1 }
+      };
+
+      let activeItemCodes = new Set();
+
+      // Navigation
+      function switchView(name) {
+        document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
+        document.getElementById(`view-${name}`).classList.add("active");
+        document.querySelectorAll(".nav-tabs button").forEach((b) => {
+          b.classList.toggle("active", b.dataset.view === name);
+        });
+      }
+      document.querySelectorAll(".nav-tabs button").forEach((btn) => {
+        btn.addEventListener("click", () => switchView(btn.dataset.view));
+      });
+
+      function getEquippedTsum() {
+        return catalog.tsums.find((t) => t.id === player.equippedTsumId) || catalog.tsums[0];
+      }
+
+      function renderHome() {
+        document.getElementById("coinBalance").textContent = Number(player.coins || 0).toLocaleString();
+        document.getElementById("highScoreVal").textContent = Number(player.highScore || 0).toLocaleString();
+
+        const tsumContainer = document.getElementById("ownedTsumList");
+        tsumContainer.innerHTML = "";
+        catalog.tsums.forEach((t) => {
+          const owned = Boolean(player.ownedTsums && player.ownedTsums[t.id]);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "tsum-chip" + (t.id === player.equippedTsumId ? " equipped" : "");
+          btn.disabled = !owned;
+          btn.style.opacity = owned ? "1" : "0.45";
+          btn.innerHTML = `<span style="color:${t.color};font-weight:900;">${t.glyph}</span> ${t.name} <span class="small-muted">(Coin+${t.coinBonusPct || 0}%)</span>`;
+          btn.addEventListener("click", async () => {
+            player.equippedTsumId = t.id;
+            renderHome();
+            try {
+              await fetch(`${apiBase}/api/player/${PLAYER_ID}/equip`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ tsumId: t.id })
+              });
+            } catch (_) {}
+          });
+          tsumContainer.appendChild(btn);
+        });
+
+        const eq = getEquippedTsum();
+        if (eq) {
+          document.getElementById("equippedSummary").textContent =
+            `装備中: ${eq.name} / コイン補正 +${eq.coinBonusPct || 0}% / スキル: ${eq.skillName} (Cost ${eq.skillCost || 15})`;
+        }
+
+        const itemGrid = document.getElementById("itemSelectGrid");
+        itemGrid.innerHTML = "";
+        catalog.items.forEach((it) => {
+          const isOn = activeItemCodes.has(it.code);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "item-btn" + (isOn ? " active" : "");
+          btn.innerHTML = `<strong>${it.name}</strong><span class="small-muted">🪙 ${Number(it.costCoins || 0).toLocaleString()}</span><span class="small-muted">${it.effectDesc || ""}</span>`;
+          btn.addEventListener("click", () => {
+            if (activeItemCodes.has(it.code)) activeItemCodes.delete(it.code);
+            else activeItemCodes.add(it.code);
+            renderHome();
+          });
+          itemGrid.appendChild(btn);
+        });
+
+        // Gacha & News render
+        const g = catalog.gacha || {};
+        const r = g.ratesByRarity || {};
+        document.getElementById("gachaBannerTitle").textContent = g.bannerName || "ガチャ";
+        document.getElementById("gachaRatesText").textContent = `提供割合: SSR ${r.SSR ?? 12}% / SR ${r.SR ?? 38}% / R ${r.R ?? 50}%`;
+        const pullBtn = document.getElementById("pullGachaBtn");
+        pullBtn.textContent = `1回引く（${Number(g.costCoins ?? 30000).toLocaleString()}コイン）`;
+
+        const newsBox = document.getElementById("newsListContainer");
+        newsBox.innerHTML = "";
+        (catalog.news || []).forEach((n) => {
+          const div = document.createElement("div");
+          div.className = "news-item";
+          div.innerHTML = `<div><span class="badge">${n.category || "NEWS"}</span><strong>${n.title}</strong></div><div class="small-muted">${n.publishDate || ""}</div><div style="font-size:12px;margin-top:4px;">${n.body || ""}</div>`;
+          newsBox.appendChild(div);
+        });
+      }
+
+      async function syncCatalogAndPlayer() {
+        apiBase = document.getElementById("apiBaseInput").value.trim().replace(/\/+$/, "");
+        try {
+          const [cRes, pRes] = await Promise.all([
+            fetch(`${apiBase}/api/catalog`),
+            fetch(`${apiBase}/api/player/${PLAYER_ID}`)
+          ]);
+          if (!cRes.ok || !pRes.ok) throw new Error("API error");
+          const cData = await cRes.json();
+          const pData = await pRes.json();
+          catalog = cData;
+          player = pData.player;
+          if (!player.ownedTsums[player.equippedTsumId] && catalog.tsums[0]) {
+            player.equippedTsumId = catalog.tsums[0].id;
+            player.ownedTsums[catalog.tsums[0].id] = 1;
+          }
+          document.getElementById("syncStatus").textContent = "synced";
+          document.getElementById("syncStatus").style.color = "#4ef2b8";
+          renderHome();
+        } catch (_) {
+          document.getElementById("syncStatus").textContent = "local";
+          document.getElementById("syncStatus").style.color = "#ffb84d";
+          renderHome();
+        }
+      }
+
+      document.getElementById("reloadCatalogBtn").addEventListener("click", syncCatalogAndPlayer);
+
+      document.getElementById("pullGachaBtn").addEventListener("click", async () => {
+        const cost = Number(catalog.gacha?.costCoins ?? 30000);
+        if (player.coins < cost) {
+          document.getElementById("gachaResultBox").textContent = "コインが足りません！";
+          return;
+        }
+        try {
+          const res = await fetch(`${apiBase}/api/player/${PLAYER_ID}/gacha`, { method: "POST" });
+          if (res.ok) {
+            const out = await res.json();
+            player = out.player;
+            renderHome();
+            document.getElementById("gachaResultBox").textContent =
+              `${out.isNew ? "【NEW!】" : ""} [${out.pulled.rarity}] ${out.pulled.name} (Lv.${out.level}) を獲得！`;
+            return;
+          }
+        } catch (_) {}
+
+        // Offline fallback gacha
+        player.coins -= cost;
+        const pool = catalog.tsums;
+        const picked = pool[Math.floor(Math.random() * pool.length)];
+        player.ownedTsums[picked.id] = (player.ownedTsums[picked.id] || 0) + 1;
+        renderHome();
+        document.getElementById("gachaResultBox").textContent = `[${picked.rarity}] ${picked.name} を獲得！（ローカル）`;
+      });
+
+      // Gameplay Loop
+      const canvas = document.getElementById("playCanvas");
+      const ctx = canvas.getContext("2d");
+      let rafId = null;
+      let playing = false;
+      let gScore = 0;
+      let gCoins = 0;
+      let gTime = 60.0;
+      let skillCharge = 0;
+      let pieces = [];
+      let picked = [];
+      let dragging = false;
+      let lastTs = 0;
+
+      function activePalette() {
+        const eq = getEquippedTsum();
+        const baseColors = ["#ff5c7c", "#4ef2b8", "#5ca9ff", "#ffd166", "#c77dff"];
+        const glyphs = ["●", "▲", "■", "★", "◆"];
+        const list = baseColors.map((c, i) => ({
+          color: i === 0 && eq ? eq.color : c,
+          glyph: i === 0 && eq ? eq.glyph : glyphs[i]
+        }));
+        // 5 -> 4 item reduces piece kinds to 4
+        return activeItemCodes.has("5_4") ? list.slice(0, 4) : list;
+      }
+
+      function spawnPieces(n) {
+        const pal = activePalette();
+        const w = canvas.clientWidth || 380;
+        for (let i = 0; i < n; i++) {
+          const kind = Math.floor(Math.random() * pal.length);
+          pieces.push({
+            id: Math.random().toString(36).slice(2, 8),
+            kind,
+            bomb: activeItemCodes.has("BOMB_UP") && Math.random() < 0.14,
+            x: 36 + Math.random() * Math.max(40, w - 72),
+            y: -30 - Math.random() * 140,
+            vy: 40 + Math.random() * 60,
+            r: 25
+          });
+        }
+      }
+
+      function startGame() {
+        // Deduct active items if affordable
+        let itemCost = 0;
+        catalog.items.forEach((it) => {
+          if (activeItemCodes.has(it.code)) itemCost += Number(it.costCoins || 0);
+        });
+        if (player.coins < itemCost) {
+          alert("選択中アイテムのコインが足りません！");
+          return;
+        }
+        player.coins -= itemCost;
+
+        gScore = 0;
+        gCoins = 0;
+        gTime = activeItemCodes.has("TIME_UP") ? 65.0 : 60.0;
+        skillCharge = 0;
+        pieces = [];
+        picked = [];
+        playing = true;
+        lastTs = performance.now();
+
+        switchView("game");
+        canvas.width = canvas.clientWidth || 380;
+        canvas.height = canvas.clientHeight || 500;
+        spawnPieces(38);
+        updateGameHud();
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(gameLoop);
+      }
+
+      function updateGameHud() {
+        const eq = getEquippedTsum();
+        const maxCharge = Number(eq?.skillCost || 15);
+        document.getElementById("gScore").textContent = Math.floor(gScore).toLocaleString();
+        document.getElementById("gCoins").textContent = Math.floor(gCoins).toLocaleString();
+        document.getElementById("gTime").textContent = gTime.toFixed(1);
+        document.getElementById("gSkillCharge").textContent = Math.min(skillCharge, maxCharge);
+        document.getElementById("gSkillMax").textContent = maxCharge;
+        const sb = document.getElementById("gSkillBtn");
+        sb.disabled = skillCharge < maxCharge;
+        sb.classList.toggle("ready", skillCharge >= maxCharge);
+        sb.textContent = skillCharge >= maxCharge
+          ? `発動可能: ${eq?.skillName || "SKILL"}！`
+          : `${eq?.skillName || "SKILL"} (${Math.min(skillCharge, maxCharge)}/${maxCharge})`;
+      }
+
+      function applyClearRewards(count) {
+        const eq = getEquippedTsum();
+        const coinBonusMult = 1 + Number(eq?.coinBonusPct || 0) / 100;
+        const scoreBonusMult = 1 + Number(eq?.scoreBonusPct || 0) / 100 + (activeItemCodes.has("SCORE_UP") ? 0.1 : 0);
+        const coinItemMult = activeItemCodes.has("COIN_UP") ? (1.5 + Math.random() * 2.5) : 1.0;
+
+        gScore += Math.round(count * 140 * scoreBonusMult);
+        gCoins += Math.max(1, Math.round(count * 18 * coinBonusMult * coinItemMult));
+        skillCharge += count;
+        updateGameHud();
+      }
+
+      document.getElementById("gSkillBtn").addEventListener("click", () => {
+        const eq = getEquippedTsum();
+        const maxCharge = Number(eq?.skillCost || 15);
+        if (!playing || skillCharge < maxCharge) return;
+        skillCharge = 0;
+
+        if (eq?.skillType === "time_plus") {
+          gTime += Number(eq.skillPower || 3);
+        }
+        const removed = pieces.splice(0, Math.min(pieces.length, 14));
+        applyClearRewards(Math.max(5, removed.length));
+        spawnPieces(14);
+      });
+
+      async function finishGame() {
+        playing = false;
+        if (rafId) cancelAnimationFrame(rafId);
+        const finalCoins = Math.floor(gCoins);
+        const finalScore = Math.floor(gScore);
+        player.coins += finalCoins;
+        if (finalScore > (player.highScore || 0)) player.highScore = finalScore;
+
+        try {
+          const res = await fetch(`${apiBase}/api/player/${PLAYER_ID}/run-result`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ score: finalScore, earnedCoins: finalCoins })
+          });
+          if (res.ok) {
+            const d = await res.json();
+            player = d.player;
+          }
+        } catch (_) {}
+
+        renderHome();
+        switchView("home");
+        alert(`プレイ終了！
+SCORE: ${finalScore.toLocaleString()}
+獲得コイン: +${finalCoins.toLocaleString()}`);
+      }
+
+      document.getElementById("quitGameBtn").addEventListener("click", finishGame);
+      document.getElementById("startPlayBtn").addEventListener("click", startGame);
+
+      function gameLoop(now) {
+        if (!playing) return;
+        const dt = Math.min(0.05, (now - lastTs) / 1000);
+        lastTs = now;
+        gTime = Math.max(0, gTime - dt);
+
+        const floorY = canvas.height - 32;
+        for (const p of pieces) {
+          p.vy += 1200 * dt;
+          p.y += p.vy * dt;
+          if (p.y > floorY) {
+            p.y = floorY;
+            p.vy = 0;
+          }
+        }
+
+        const pal = activePalette();
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        if (picked.length >= 2) {
+          ctx.beginPath();
+          ctx.moveTo(picked[0].x, picked[0].y);
+          for (let i = 1; i < picked.length; i++) ctx.lineTo(picked[i].x, picked[i].y);
+          ctx.strokeStyle = "#4ef2b8";
+          ctx.lineWidth = 5;
+          ctx.stroke();
+        }
+
+        const pickedSet = new Set(picked.map((x) => x.id));
+        for (const p of pieces) {
+          const style = pal[p.kind % pal.length];
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, pickedSet.has(p.id) ? p.r * 1.12 : p.r, 0, Math.PI * 2);
+          ctx.fillStyle = style.color;
+          ctx.fill();
+          if (pickedSet.has(p.id)) {
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = "#fff";
+            ctx.stroke();
+          }
+          ctx.fillStyle = "#090e1a";
+          ctx.font = "800 18px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(p.bomb ? "✦" : style.glyph, p.x, p.y + 1);
+        }
+
+        updateGameHud();
+        if (gTime <= 0) {
+          finishGame();
+          return;
+        }
+        rafId = requestAnimationFrame(gameLoop);
+      }
+
+      function hitPiece(x, y) {
+        for (let i = pieces.length - 1; i >= 0; i--) {
+          if (Math.hypot(pieces[i].x - x, pieces[i].y - y) <= pieces[i].r * 1.25) {
+            return pieces[i];
+          }
+        }
+        return null;
+      }
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (!playing) return;
+        const rect = canvas.getBoundingClientRect();
+        const h = hitPiece(e.clientX - rect.left, e.clientY - rect.top);
+        dragging = true;
+        picked = h ? [h] : [];
+      });
+
+      window.addEventListener("pointermove", (e) => {
+        if (!dragging || !playing) return;
+        const rect = canvas.getBoundingClientRect();
+        const h = hitPiece(e.clientX - rect.left, e.clientY - rect.top);
+        if (!h || picked.some((x) => x.id === h.id)) return;
+        if (picked.length === 0 || picked[0].kind === h.kind) {
+          picked.push(h);
+        }
+      });
+
+      window.addEventListener("pointerup", () => {
+        if (!dragging) return;
+        dragging = false;
+        if (picked.length >= 3) {
+          const ids = new Set(picked.map((x) => x.id));
+          const cnt = ids.size;
+          pieces = pieces.filter((x) => !ids.has(x.id));
+          applyClearRewards(cnt);
+          spawnPieces(cnt);
+        }
+        picked = [];
+      });
+
+      syncCatalogAndPlayer();
+    })();
+  </script>
+</body>
+</html>

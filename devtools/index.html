@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Drop &amp; Link - Dev Tool (ツム・スキル・実装日・コイン補正・ガチャ・ニュース)</title>
+  <style>
+    :root {
+      --bg: #0c101b;
+      --surface: #151c2e;
+      --surface-2: #1d2740;
+      --border: #2e3d63;
+      --text: #f3f6ff;
+      --muted: #98a7ca;
+      --accent: #4ef2b8;
+      --warn: #ffb84d;
+      --danger: #ff5c7c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { font-size: 18px; font-weight: 800; }
+    .server-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    input, select, textarea {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 13px;
+    }
+    textarea { width: 100%; min-height: 70px; resize: vertical; }
+    button {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.primary {
+      background: linear-gradient(135deg, var(--accent), #25c58f);
+      color: #06140f;
+      border: none;
+    }
+    button.warn { border-color: var(--warn); color: var(--warn); }
+    button.danger { border-color: var(--danger); color: var(--danger); }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      padding: 12px 20px 0;
+      border-bottom: 1px solid var(--border);
+      background: #101524;
+      overflow-x: auto;
+    }
+    .tab-btn {
+      border-radius: 8px 8px 0 0;
+      border-bottom: none;
+      background: transparent;
+      color: var(--muted);
+    }
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--accent);
+      border: 1px solid var(--border);
+      border-bottom: 1px solid var(--surface);
+      margin-bottom: -1px;
+    }
+    .container { padding: 18px 20px 48px; max-width: 1240px; margin: 0 auto; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .card h3 { margin: 0 0 10px; font-size: 15px; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      border-bottom: 1px solid var(--border);
+      padding: 8px 6px;
+      text-align: left;
+      vertical-align: middle;
+    }
+    th { color: var(--muted); font-size: 11px; }
+    .swatch {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+    }
+    .dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+    .status-msg { font-size: 12px; color: var(--accent); }
+    .row-actions { display: flex; gap: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">Drop &amp; Link — Dev Tool</div>
+    <div class="server-bar">
+      <label style="flex-direction:row;align-items:center;gap:6px;margin:0;">
+        <span>Server:</span>
+        <input id="serverUrl" type="text" value="http://localhost:3000" style="width:210px;" />
+      </label>
+      <button id="loadBtn" type="button">サーバーから読込</button>
+      <button class="primary" id="saveAllBtn" type="button">全データをサーバー保存</button>
+      <button id="exportJsonBtn" type="button">JSON書出</button>
+      <button id="importJsonBtn" type="button">JSON取込</button>
+      <input id="jsonFileInput" type="file" accept=".json" style="display:none;" />
+      <span class="status-msg" id="statusMsg">待機中</span>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="tsums">ツム・スキル・実装日・コイン補正</button>
+    <button class="tab-btn" data-tab="items">アイテム設定（5→4 / ボム / コイン等）</button>
+    <button class="tab-btn" data-tab="gacha">ガチャ設定（確率・コスト・PU）</button>
+    <button class="tab-btn" data-tab="news">ニュースリスト管理</button>
+  </nav>
+
+  <main class="container">
+    <!-- TAB 1: Tsums -->
+    <section class="panel active" id="tab-tsums">
+      <div class="card">
+        <h3 id="tsumFormTitle">新規ツム追加 / 編集</h3>
+        <div class="form-grid">
+          <label>ツムID<input id="t_id" type="text" placeholder="tsum_custom_1" /></label>
+          <label>ツム名<input id="t_name" type="text" placeholder="例：スター・ブレイカー" /></label>
+          <label>シリーズ<input id="t_series" type="text" placeholder="例：コスモ" /></label>
+          <label>レアリティ
+            <select id="t_rarity">
+              <option value="R">R</option>
+              <option value="SR" selected>SR</option>
+              <option value="SSR">SSR</option>
+            </select>
+          </label>
+          <label>カラー<input id="t_color" type="color" value="#4ef2b8" style="height:34px;padding:2px;" /></label>
+          <label>シンボル文字<input id="t_glyph" type="text" value="✦" maxlength="4" /></label>
+          <label>コイン補正（%）<input id="t_coinBonus" type="number" step="1" value="15" /></label>
+          <label>スコア補正（%）<input id="t_scoreBonus" type="number" step="1" value="10" /></label>
+          <label>スキル名<input id="t_skillName" type="text" placeholder="例：ギャラクシー・スラッシュ" /></label>
+          <label>スキル種別
+            <select id="t_skillType">
+              <option value="burst_center">中央広範囲消去 (burst_center)</option>
+              <option value="clear_type">同色大量消去 (clear_type)</option>
+              <option value="time_plus">タイム追加 (time_plus)</option>
+              <option value="bomb_spawn">ボム生成 (bomb_spawn)</option>
+            </select>
+          </label>
+          <label>スキル威力/効果値<input id="t_skillPower" type="number" step="0.5" value="1.0" /></label>
+          <label>必要消去数（コスト）<input id="t_skillCost" type="number" min="4" max="50" value="15" /></label>
+          <label>実装日（YYYY-MM-DD）<input id="t_releaseDate" type="date" value="2026-02-01" /></label>
+          <label>公開状態
+            <select id="t_enabled">
+              <option value="true" selected>有効 (enabled)</option>
+              <option value="false">無効 (disabled)</option>
+            </select>
+          </label>
+        </div>
+        <label style="margin-bottom:10px;">スキル考案メモ・仕様詳細<textarea id="t_notes" placeholder="スキルの演出案、コイン稼ぎのコツ、調整メモなど"></textarea></label>
+        <div class="row-actions">
+          <button class="primary" id="saveTsumBtn" type="button">フォーム内容をリストへ反映</button>
+          <button id="clearTsumFormBtn" type="button">フォームクリア</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>登録ツム一覧（コイン補正・実装日・スキルを細かく調整）</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>ツム</th>
+                <th>レア</th>
+                <th>実装日</th>
+                <th>コイン補正</th>
+                <th>スコア補正</th>
+                <th>スキル / コスト</th>
+                <th>状態</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="tsumTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Items -->
+    <section class="panel" id="tab-items">
+      <div class="card">
+        <h3>アイテム一覧（5→4 / ボム / コイン＋％ / タイム等）</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>コード</th>
+                <th>アイテム名</th>
+                <th>コイン価格</th>
+                <th>有効</th>
+                <th>効果説明</th>
+                <th>削除</th>
+              </tr>
+            </thead>
+            <tbody id="itemTableBody"></tbody>
+          </table>
+        </div>
+        <div class="form-grid" style="margin-top:12px;">
+          <label>コード<input id="i_code" type="text" placeholder="CLEAR_ALL" /></label>
+          <label>アイテム名<input id="i_name" type="text" placeholder="全消去リセット" /></label>
+          <label>コイン価格<input id="i_cost" type="number" value="1500" /></label>
+          <label>効果説明<input id="i_desc" type="text" placeholder="盤面を整理する" /></label>
+        </div>
+        <button class="primary" id="addItemBtn" type="button">アイテム追加</button>
+      </div>
+    </section>
+
+    <!-- TAB 3: Gacha -->
+    <section class="panel" id="tab-gacha">
+      <div class="card">
+        <h3>ガチャ設定</h3>
+        <div class="form-grid">
+          <label>ガチャ名<input id="g_name" type="text" /></label>
+          <label>1回コスト（コイン）<input id="g_cost" type="number" step="500" /></label>
+          <label>SSR 確率（%）<input id="g_ssr" type="number" step="0.5" /></label>
+          <label>SR 確率（%）<input id="g_sr" type="number" step="0.5" /></label>
+          <label>R 確率（%）<input id="g_r" type="number" step="0.5" /></label>
+          <label>天井回数目安<input id="g_pity" type="number" /></label>
+        </div>
+        <button class="primary" id="applyGachaBtn" type="button">ガチャ設定を反映</button>
+      </div>
+    </section>
+
+    <!-- TAB 4: News -->
+    <section class="panel" id="tab-news">
+      <div class="card">
+        <h3>ニュース投稿</h3>
+        <div class="form-grid">
+          <label>タイトル<input id="n_title" type="text" placeholder="新イベント＆ツム追加のお知らせ" /></label>
+          <label>カテゴリ
+            <select id="n_cat">
+              <option value="お知らせ">お知らせ</option>
+              <option value="ガチャ">ガチャ</option>
+              <option value="イベント">イベント</option>
+              <option value="アップデート">アップデート</option>
+            </select>
+          </label>
+          <label>掲載日<input id="n_date" type="date" value="2026-02-01" /></label>
+          <label>ピン留め
+            <select id="n_pinned">
+              <option value="false">通常</option>
+              <option value="true">重要（ピン留め）</option>
+            </select>
+          </label>
+        </div>
+        <label style="margin-bottom:10px;">本文<textarea id="n_body" placeholder="お知らせ内容を入力"></textarea></label>
+        <button class="primary" id="addNewsBtn" type="button">ニュース追加</button>
+      </div>
+
+      <div class="card">
+        <h3>ニュースリスト</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>掲載日</th>
+              <th>カテゴリ</th>
+              <th>タイトル</th>
+              <th>ピン</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="newsTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "drop_and_link_devtools_draft_v1";
+      let catalog = {
+        tsums: [],
+        items: [],
+        gacha: { bannerName: "プレミアムツムガチャ", costCoins: 30000, ratesByRarity: { SSR: 12, SR: 38, R: 50 }, pityCount: 30 },
+        news: []
+      };
+
+      const serverUrlEl = document.getElementById("serverUrl");
+      const statusMsgEl = document.getElementById("statusMsg");
+
+      function setStatus(msg, isError = false) {
+        statusMsgEl.textContent = msg;
+        statusMsgEl.style.color = isError ? "#ff5c7c" : "#4ef2b8";
+      }
+
+      function saveLocalDraft() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(catalog));
+      }
+
+      // Tabs
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+          document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+          btn.classList.add("active");
+          document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
+        });
+      });
+
+      function fillTsumForm(t = null) {
+        document.getElementById("tsumFormTitle").textContent = t ? `ツム編集: ${t.name}` : "新規ツム追加 / 編集";
+        document.getElementById("t_id").value = t ? t.id : "";
+        document.getElementById("t_name").value = t ? t.name : "";
+        document.getElementById("t_series").value = t ? t.series : "";
+        document.getElementById("t_rarity").value = t ? t.rarity : "SR";
+        document.getElementById("t_color").value = t ? t.color : "#4ef2b8";
+        document.getElementById("t_glyph").value = t ? t.glyph : "✦";
+        document.getElementById("t_coinBonus").value = t ? t.coinBonusPct : 15;
+        document.getElementById("t_scoreBonus").value = t ? t.scoreBonusPct : 10;
+        document.getElementById("t_skillName").value = t ? t.skillName : "";
+        document.getElementById("t_skillType").value = t ? t.skillType : "burst_center";
+        document.getElementById("t_skillPower").value = t ? t.skillPower : 1.0;
+        document.getElementById("t_skillCost").value = t ? t.skillCost : 15;
+        document.getElementById("t_releaseDate").value = t ? t.releaseDate : "2026-02-01";
+        document.getElementById("t_enabled").value = String(t ? t.enabled !== false : true);
+        document.getElementById("t_notes").value = t ? (t.notes || "") : "";
+      }
+
+      function renderAll() {
+        renderTsums();
+        renderItems();
+        renderGacha();
+        renderNews();
+        saveLocalDraft();
+      }
+
+      function renderTsums() {
+        const tbody = document.getElementById("tsumTableBody");
+        tbody.innerHTML = "";
+        catalog.tsums.forEach((t, idx) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>
+              <span class="swatch"><span class="dot" style="background:${t.color}"></span>${t.glyph} ${escapeHtml(t.name)}</span><br/>
+              <span style="color:var(--muted);font-size:11px;">${escapeHtml(t.id)} / ${escapeHtml(t.series || "")}</span>
+            </td>
+            <td><strong>${escapeHtml(t.rarity)}</strong></td>
+            <td><input type="date" value="${escapeHtml(t.releaseDate || "")}" data-tidx="${idx}" data-field="releaseDate" /></td>
+            <td><input type="number" style="width:74px;" value="${Number(t.coinBonusPct || 0)}" data-tidx="${idx}" data-field="coinBonusPct" />%</td>
+            <td><input type="number" style="width:74px;" value="${Number(t.scoreBonusPct || 0)}" data-tidx="${idx}" data-field="scoreBonusPct" />%</td>
+            <td>
+              <strong>${escapeHtml(t.skillName || "-")}</strong> (${escapeHtml(t.skillType)})<br/>
+              <span style="color:var(--muted);font-size:11px;">Cost: ${Number(t.skillCost || 15)} / Power: ${Number(t.skillPower || 1)}</span>
+            </td>
+            <td>${t.enabled !== false ? "有効" : "無効"}</td>
+            <td class="row-actions">
+              <button type="button" data-edit="${idx}">編集</button>
+              <button type="button" class="danger" data-del-tsum="${idx}">削除</button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+
+        tbody.querySelectorAll("input[data-field]").forEach((inp) => {
+          inp.addEventListener("change", (e) => {
+            const i = Number(e.target.dataset.tidx);
+            const field = e.target.dataset.field;
+            if (field === "coinBonusPct" || field === "scoreBonusPct") {
+              catalog.tsums[i][field] = Number(e.target.value);
+            } else {
+              catalog.tsums[i][field] = e.target.value;
+            }
+            saveLocalDraft();
+            setStatus(`ツム「${catalog.tsums[i].name}」の${field}を更新（未保存）`);
+          });
+        });
+
+        tbody.querySelectorAll("button[data-edit]").forEach((btn) => {
+          btn.addEventListener("click", () => fillTsumForm(catalog.tsums[Number(btn.dataset.edit)]));
+        });
+
+        tbody.querySelectorAll("button[data-del-tsum]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            catalog.tsums.splice(Number(btn.dataset.delTsum), 1);
+            renderAll();
+          });
+        });
+      }
+
+      function renderItems() {
+        const tbody = document.getElementById("itemTableBody");
+        tbody.innerHTML = "";
+        catalog.items.forEach((it, idx) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td><code>${escapeHtml(it.code)}</code></td>
+            <td><input type="text" value="${escapeHtml(it.name)}" data-iidx="${idx}" data-ifield="name" /></td>
+            <td><input type="number" style="width:95px;" value="${Number(it.costCoins || 0)}" data-iidx="${idx}" data-ifield="costCoins" /></td>
+            <td><input type="checkbox" ${it.enabled !== false ? "checked" : ""} data-iidx="${idx}" data-ifield="enabled" /></td>
+            <td><input type="text" style="width:100%;" value="${escapeHtml(it.effectDesc || "")}" data-iidx="${idx}" data-ifield="effectDesc" /></td>
+            <td><button type="button" class="danger" data-del-item="${idx}">削除</button></td>
+          `;
+          tbody.appendChild(tr);
+        });
+
+        tbody.querySelectorAll("[data-ifield]").forEach((el) => {
+          el.addEventListener("change", (e) => {
+            const i = Number(e.target.dataset.iidx);
+            const f = e.target.dataset.ifield;
+            if (f === "enabled") catalog.items[i][f] = e.target.checked;
+            else if (f === "costCoins") catalog.items[i][f] = Number(e.target.value);
+            else catalog.items[i][f] = e.target.value;
+            saveLocalDraft();
+          });
+        });
+
+        tbody.querySelectorAll("button[data-del-item]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            catalog.items.splice(Number(btn.dataset.delItem), 1);
+            renderAll();
+          });
+        });
+      }
+
+      function renderGacha() {
+        const g = catalog.gacha || {};
+        const r = g.ratesByRarity || {};
+        document.getElementById("g_name").value = g.bannerName || "";
+        document.getElementById("g_cost").value = Number(g.costCoins ?? 30000);
+        document.getElementById("g_ssr").value = Number(r.SSR ?? 12);
+        document.getElementById("g_sr").value = Number(r.SR ?? 38);
+        document.getElementById("g_r").value = Number(r.R ?? 50);
+        document.getElementById("g_pity").value = Number(g.pityCount ?? 30);
+      }
+
+      function renderNews() {
+        const tbody = document.getElementById("newsTableBody");
+        tbody.innerHTML = "";
+        catalog.news.forEach((n, idx) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${escapeHtml(n.publishDate || "")}</td>
+            <td>${escapeHtml(n.category || "")}</td>
+            <td><strong>${escapeHtml(n.title)}</strong><br/><span style="color:var(--muted);font-size:12px;">${escapeHtml(n.body || "")}</span></td>
+            <td>${n.pinned ? "PIN" : "-"}</td>
+            <td><button type="button" class="danger" data-del-news="${idx}">削除</button></td>
+          `;
+          tbody.appendChild(tr);
+        });
+        tbody.querySelectorAll("button[data-del-news]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            catalog.news.splice(Number(btn.dataset.delNews), 1);
+            renderAll();
+          });
+        });
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      document.getElementById("saveTsumBtn").addEventListener("click", () => {
+        const rawId = document.getElementById("t_id").value.trim();
+        const name = document.getElementById("t_name").value.trim();
+        if (!name) {
+          setStatus("ツム名を入力してください", true);
+          return;
+        }
+        const id = rawId || `tsum_${Date.now().toString(36)}`;
+        const obj = {
+          id,
+          name,
+          series: document.getElementById("t_series").value.trim() || "カスタム",
+          rarity: document.getElementById("t_rarity").value,
+          color: document.getElementById("t_color").value,
+          glyph: document.getElementById("t_glyph").value.trim() || "✦",
+          coinBonusPct: Number(document.getElementById("t_coinBonus").value || 0),
+          scoreBonusPct: Number(document.getElementById("t_scoreBonus").value || 0),
+          skillName: document.getElementById("t_skillName").value.trim() || "スキル",
+          skillType: document.getElementById("t_skillType").value,
+          skillPower: Number(document.getElementById("t_skillPower").value || 1),
+          skillCost: Number(document.getElementById("t_skillCost").value || 15),
+          releaseDate: document.getElementById("t_releaseDate").value || "2026-02-01",
+          enabled: document.getElementById("t_enabled").value === "true",
+          notes: document.getElementById("t_notes").value
+        };
+        const existingIdx = catalog.tsums.findIndex((x) => x.id === id);
+        if (existingIdx >= 0) catalog.tsums[existingIdx] = obj;
+        else catalog.tsums.push(obj);
+        renderAll();
+        setStatus(`ツム「${name}」を反映しました`);
+      });
+
+      document.getElementById("clearTsumFormBtn").addEventListener("click", () => fillTsumForm(null));
+
+      document.getElementById("addItemBtn").addEventListener("click", () => {
+        const code = document.getElementById("i_code").value.trim() || `ITEM_${Date.now().toString(36).toUpperCase()}`;
+        const name = document.getElementById("i_name").value.trim();
+        if (!name) return;
+        catalog.items.push({
+          id: `item_${Date.now().toString(36)}`,
+          code,
+          name,
+          costCoins: Number(document.getElementById("i_cost").value || 1000),
+          enabled: true,
+          effectDesc: document.getElementById("i_desc").value.trim() || ""
+        });
+        renderAll();
+      });
+
+      document.getElementById("applyGachaBtn").addEventListener("click", () => {
+        catalog.gacha = {
+          ...(catalog.gacha || {}),
+          bannerName: document.getElementById("g_name").value.trim() || "ガチャ",
+          costCoins: Number(document.getElementById("g_cost").value || 30000),
+          ratesByRarity: {
+            SSR: Number(document.getElementById("g_ssr").value || 0),
+            SR: Number(document.getElementById("g_sr").value || 0),
+            R: Number(document.getElementById("g_r").value || 0)
+          },
+          pityCount: Number(document.getElementById("g_pity").value || 30)
+        };
+        saveLocalDraft();
+        setStatus("ガチャ設定を反映しました（サーバー保存ボタンで送信してください）");
+      });
+
+      document.getElementById("addNewsBtn").addEventListener("click", () => {
+        const title = document.getElementById("n_title").value.trim();
+        if (!title) return;
+        catalog.news.unshift({
+          id: `news_${Date.now().toString(36)}`,
+          title,
+          category: document.getElementById("n_cat").value,
+          publishDate: document.getElementById("n_date").value || "2026-02-01",
+          pinned: document.getElementById("n_pinned").value === "true",
+          body: document.getElementById("n_body").value
+        });
+        document.getElementById("n_title").value = "";
+        document.getElementById("n_body").value = "";
+        renderAll();
+      });
+
+      async function loadFromServer() {
+        const base = serverUrlEl.value.trim().replace(/\/+$/, "");
+        try {
+          const res = await fetch(`${base}/api/catalog?includeScheduled=true`);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          catalog = {
+            tsums: data.tsums || [],
+            items: data.items || [],
+            gacha: data.gacha || catalog.gacha,
+            news: data.news || []
+          };
+          renderAll();
+          setStatus("サーバーから最新カタログを読み込みました");
+        } catch (err) {
+          const draft = localStorage.getItem(STORAGE_KEY);
+          if (draft) {
+            catalog = JSON.parse(draft);
+            renderAll();
+          }
+          setStatus(`サーバー接続失敗（ローカル下書き表示）: ${err.message}`, true);
+        }
+      }
+
+      async function saveToServer() {
+        const base = serverUrlEl.value.trim().replace(/\/+$/, "");
+        try {
+          const res = await fetch(`${base}/api/catalog`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(catalog)
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          saveLocalDraft();
+          setStatus("サーバーへ全データを保存しました！");
+        } catch (err) {
+          setStatus(`サーバー保存エラー: ${err.message}`, true);
+        }
+      }
+
+      document.getElementById("loadBtn").addEventListener("click", loadFromServer);
+      document.getElementById("saveAllBtn").addEventListener("click", saveToServer);
+
+      document.getElementById("exportJsonBtn").addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify(catalog, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "drop_and_link_catalog.json";
+        a.click();
+      });
+
+      const fileInput = document.getElementById("jsonFileInput");
+      document.getElementById("importJsonBtn").addEventListener("click", () => fileInput.click());
+      fileInput.addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            catalog = JSON.parse(reader.result);
+            renderAll();
+            setStatus("JSONファイルを読み込みました");
+          } catch (err) {
+            setStatus("JSON解析に失敗しました", true);
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      loadFromServer();
+    })();
+  </script>
+</body>
+</html>

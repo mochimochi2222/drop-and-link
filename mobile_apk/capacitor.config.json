@@ -1,0 +1,8 @@
+{
+  "appId": "com.example.dropandlink",
+  "appName": "Drop & Link",
+  "webDir": "../app",
+  "server": {
+    "androidScheme": "https"
+  }
+}

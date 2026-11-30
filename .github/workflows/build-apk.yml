@@ -35,7 +35,7 @@ jobs:
         working-directory: mobile_apk
         run: |
           npm install
-          npm install -D @capacitor/cli @capacitor/core
+          npm install -D @capacitor/cli @capacitor/core @capacitor/android
 
       - name: Add Android platform and sync web app
         working-directory: mobile_apk
